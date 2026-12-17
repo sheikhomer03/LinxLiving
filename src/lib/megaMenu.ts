@@ -367,6 +367,10 @@ export const MEGA_MENU: Record<string, MegaColumn[]> = {
         { label: "Wall lights", category: "wall-lights" },
         { label: "Ceiling lights", category: "ceiling-lights" },
         { label: "Pendants", subcategory: "pendants" },
+        { label: "Glass pendants", subcategory: "glass-pendant-lights" },
+        { label: "Flush mount", subcategory: "flush-mount-ceiling-lights" },
+        { label: "Spot lights", subcategory: "spot-lights" },
+        { label: "Brass wall lights", subcategory: "brass-wall-sconces" },
       ],
     },
     {
@@ -387,6 +391,29 @@ export const MEGA_MENU: Record<string, MegaColumn[]> = {
     {
       title: "Bathroom",
       links: [{ label: "Bathroom lighting", category: "bathroom" }],
+    },
+    {
+      title: "Chandeliers",
+      links: [
+        { label: "All chandeliers", category: "chandeliers" },
+        { label: "Crystal", subcategory: "crystal-chandeliers" },
+        { label: "Candle style", subcategory: "candle-style-chandeliers" },
+        { label: "Rain drop", subcategory: "rain-drop-chandeliers" },
+        { label: "Brass", subcategory: "brass-chandeliers" },
+        { label: "Luxury", subcategory: "luxury-lighting" },
+      ],
+    },
+    {
+      title: "Stained glass",
+      links: [
+        { label: "All stained glass", category: "stained-glass-lights" },
+        { label: "Table lamps", subcategory: "stained-glass-table-lamps" },
+        { label: "Pendants", subcategory: "stained-glass-pendant-lights" },
+        { label: "Flush mount", subcategory: "stained-glass-flush-mount" },
+        { label: "Wall lights", subcategory: "stained-glass-wall-lights" },
+        { label: "Rose style", subcategory: "rose-style" },
+        { label: "Dragonfly style", subcategory: "dragonfly-style" },
+      ],
     },
   ],
 

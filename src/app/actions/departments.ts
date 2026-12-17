@@ -56,7 +56,7 @@ export const getDepartmentTrees = cache(async () => cachedDepartmentTrees());
 
 const cachedDepartmentTrees = unstable_cache(
   async () => buildDepartmentTrees(),
-  ["department-trees-v52"],
+  ["department-trees-v53"],
   // 270 + a cached page's 30 = the 300 this was before pages were cached.
   { revalidate: 270, tags: ["navigation"] },
 );
@@ -148,6 +148,8 @@ async function buildDepartmentTrees() {
       _id: string;
       categories: string[];
       subCategories: string[];
+      categoryLists?: string[][];
+      subCategoryLists?: string[][];
     }>([
       { $match: storefrontProductMatch },
       {
@@ -155,6 +157,10 @@ async function buildDepartmentTrees() {
           _id: "$department",
           categories: { $addToSet: "$category" },
           subCategories: { $addToSet: "$subCategory" },
+          // Cross-listed membership. The listing matches these as well, so a
+          // slug only ever used as a secondary category is still stocked.
+          categoryLists: { $addToSet: "$categories" },
+          subCategoryLists: { $addToSet: "$subCategories" },
         },
       },
     ]);
@@ -167,8 +173,14 @@ async function buildDepartmentTrees() {
             categories: [] as string[],
             subCategories: [] as string[],
           };
-          hit.categories.push(...(r.categories || []));
-          hit.subCategories.push(...(r.subCategories || []));
+          hit.categories.push(
+            ...(r.categories || []),
+            ...(r.categoryLists || []).flat(),
+          );
+          hit.subCategories.push(
+            ...(r.subCategories || []),
+            ...(r.subCategoryLists || []).flat(),
+          );
           acc.set(key, hit);
           return acc;
         }, new Map<string, { _id: string; categories: string[]; subCategories: string[] }>())
