@@ -143,6 +143,21 @@ async function fetchProductMedia(
   return data.product?.media?.nodes ?? [];
 }
 
+/**
+ * The file a Shopify CDN URL names, ignoring its `?v=` version.
+ *
+ * Null for any other host: only Shopify's own URLs identify a file that is
+ * already in the gallery.
+ */
+function shopifyFileKey(url: string | null | undefined) {
+  try {
+    const parsed = new URL(String(url ?? ""));
+    return parsed.hostname === "cdn.shopify.com" ? parsed.pathname : null;
+  } catch {
+    return null;
+  }
+}
+
 function assertNoUserErrors(errors: ShopifyUserError[] | undefined, what: string) {
   if (errors?.length) {
     throw new Error(`${what}: ${errors.map((e) => e.message).join("; ")}`);
@@ -156,6 +171,11 @@ function assertNoUserErrors(errors: ShopifyUserError[] | undefined, what: string
  * empty but the counts line up, the existing media is adopted positionally
  * rather than replaced — that is the case for every product synced before this
  * mapping existed, and re-uploading their galleries would be pure waste.
+ *
+ * A photo is never deleted in the run that uploads its replacement. Many
+ * galleries hold Shopify URLs as their own sources, so deleting first destroyed
+ * the very file the upload was about to fetch and the photo was lost for good.
+ * Leftovers wait until a later run finds every wanted image ready.
  */
 export async function reconcileProductMedia(
   productId: string,
@@ -179,8 +199,34 @@ export async function reconcileProductMedia(
   const bySource = new Map<string, ShopifyImageLink>();
   for (const link of known) {
     if (link?.sourceUrl && link.mediaId && liveById.has(link.mediaId)) {
-      bySource.set(link.sourceUrl, link);
+      // Shopify may still have been processing when the link was recorded.
+      bySource.set(link.sourceUrl, {
+        ...link,
+        shopifyUrl: link.shopifyUrl || urlOf(liveById.get(link.mediaId)),
+      });
     }
+  }
+
+  // A source that is itself a file in this gallery needs no upload, whatever
+  // the stored mapping says about it.
+  const claimed = new Set([...bySource.values()].map((l) => l.mediaId));
+  const liveByFile = new Map<string, MediaNode>();
+  for (const node of usableLive) {
+    const key = shopifyFileKey(urlOf(node));
+    if (key && !claimed.has(node.id)) liveByFile.set(key, node);
+  }
+  for (const source of wanted) {
+    if (bySource.has(source)) continue;
+    const key = shopifyFileKey(source);
+    const node = key ? liveByFile.get(key) : undefined;
+    if (!key || !node) continue;
+    liveByFile.delete(key);
+    bySource.set(source, {
+      sourceUrl: source,
+      shopifyUrl: urlOf(node),
+      mediaId: node.id,
+      position: 0,
+    });
   }
 
   // Nothing recorded, but the gallery is already the right size: the media was
@@ -210,7 +256,18 @@ export async function reconcileProductMedia(
   // Variant galleries point at product media no gallery source names; those
   // files are in use and must survive the stale-delete below.
   for (const id of protectedIds) if (id) keepIds.add(id);
-  const staleIds = live.map((n) => n.id).filter((id) => !keepIds.has(id));
+  // Failed media holds no photo, so it can always go. Anything else is removed
+  // only once every wanted image is in the gallery and ready.
+  const galleryComplete =
+    !missing.length &&
+    wanted.every((s) => {
+      const id = bySource.get(s)?.mediaId;
+      return Boolean(id) && liveById.get(id as string)?.status === "READY";
+    });
+  const staleIds = live
+    .filter((n) => !keepIds.has(n.id))
+    .filter((n) => galleryComplete || n.status === "FAILED")
+    .map((n) => n.id);
 
   let deleted = 0;
   if (staleIds.length) {
